@@ -4,7 +4,7 @@
 #   kubectl apply -k 'https://github.com/raonitimo/jvm-vpa-recommender/deploy/recommender?ref=main'
 # Use your own build instead of the published image:
 #   (cd deploy/recommender && kustomize edit set image jvm-vpa-recommender=REGISTRY/jvm-vpa-recommender:TAG)
-# The image below is pinned by digest (built from commit 72659ae); bump it when you update.
+# The image below is pinned by digest (built from commit c4321db); bump it when you update.
 # config.example.yaml is documentation (every setting with its default), not a manifest.
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
@@ -18,4 +18,4 @@ resources:
 images:
   - name: jvm-vpa-recommender
     newName: ghcr.io/raonitimo/jvm-vpa-recommender
-    digest: sha256:be76997ef999a5217d60b376d7d2b4687bda382e836a8a3855fee66629eb3874
+    digest: sha256:636c8f6c1d2a9809afa144b5fd001c5dc14cbf824bdef14a3095ec3e80cb5233
