@@ -270,7 +270,13 @@ class Recommender:
     ) -> _Outcome:
         container = policy.container_name
         try:
-            signals = self._source.fetch_signals(vpa.namespace, pods, container, now)
+            signals = self._source.fetch_signals(
+                vpa.namespace,
+                pods,
+                container,
+                now,
+                with_cpu=Resource.CPU in policy.controlled_resources,
+            )
             signals = replace(
                 signals,
                 youngest_pod_age_seconds=pod_age_seconds(pods, now),

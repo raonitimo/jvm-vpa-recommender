@@ -108,11 +108,13 @@ class FakeKube:
 class FakeSource:
     def __init__(self):
         self.calls: list[tuple[str, tuple[str, ...], str, float]] = []
+        self.with_cpu: list[bool] = []
         self.signals: dict[str, ContainerSignals] = {}
         self.errors: dict[str, Exception] = {}
 
-    def fetch_signals(self, namespace, pods, container, now):
+    def fetch_signals(self, namespace, pods, container, now, with_cpu=True):
         self.calls.append((namespace, tuple(p.name for p in pods), container, now))
+        self.with_cpu.append(with_cpu)
         if container in self.errors:
             raise self.errors[container]
         return self.signals.get(container, ContainerSignals(container_name=container))
@@ -217,6 +219,15 @@ def test_fetch_signals_receives_namespace_pods_container_and_now():
     rc, _, source, _, _, _ = build([vpa()])
     rc.run_once()
     assert source.calls == [("demo", ("p1",), "app", NOW)]
+
+
+def test_cpu_signals_are_fetched_only_for_containers_that_control_cpu():
+    memory_only = ContainerPolicy("app", controlled_resources=(Resource.MEMORY,))
+    both = ContainerPolicy("sidecar")
+    rc, _, source, _, _, _ = build([vpa(policies=(memory_only, both))])
+    rc.run_once()
+    by_container = {c[2]: w for c, w in zip(source.calls, source.with_cpu, strict=True)}
+    assert by_container == {"app": False, "sidecar": True}
 
 
 def test_signals_are_enriched_with_pod_age_and_max_requests():

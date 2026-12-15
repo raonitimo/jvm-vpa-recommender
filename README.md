@@ -52,7 +52,7 @@ ignores such VPAs and keeps handling all the others, so you can adopt this one w
 | Source | Metrics used |
 |---|---|
 | Your JVM app (Micrometer / Spring Boot Actuator `/actuator/prometheus`) | `jvm_gc_pause_seconds_sum`, `jvm_gc_pause_seconds_count`, `jvm_gc_max_data_size_bytes`, `jvm_memory_used_bytes{area="heap"}` |
-| cAdvisor (kubelet) | `container_cpu_usage_seconds_total` |
+| cAdvisor (kubelet) | `container_cpu_usage_seconds_total` (only if the recommender manages CPU, see below) |
 | kube-state-metrics | `kube_pod_container_status_restarts_total`, `kube_pod_container_status_last_terminated_reason`, `kube_pod_container_status_last_terminated_exitcode` |
 
 The reference scrape configuration is in
@@ -131,6 +131,18 @@ spec:
         minAllowed: {cpu: 100m, memory: 384Mi}   # the recommender never goes below
         maxAllowed: {cpu: "2", memory: 4Gi}      # ...or above; hitting it is logged as capped_at_max
 ```
+
+**Memory only.** If you already size CPU some other way (the stock recommender, an HPA, fixed
+requests), let this one manage just memory with the standard VPA field:
+
+```yaml
+        controlledResources: [memory]    # CPU is not recommended, not queried, not touched
+```
+
+Per container, nothing else to configure. The recommender then neither queries cAdvisor nor
+publishes a CPU target, and the VPA leaves the container's CPU alone. Note that a VPA that
+names this recommender is not served by the stock one, so for CPU you would need a separate
+mechanism (or leave CPU requests static).
 
 **Try it safely first.** The shipped ConfigMap has `dry_run: true`: the recommender computes and
 logs every decision (and exports its metrics) without writing anything to the VPA. Watch the

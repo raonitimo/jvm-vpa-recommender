@@ -254,6 +254,13 @@ def test_cpu_range_query_and_pooled_samples(rsps):
     assert params["step"] in ("30", "30s")
 
 
+def test_cpu_query_is_skipped_when_cpu_is_not_wanted(rsps):
+    prom = FakeProm(rsps, cpu=matrix([0.1]))
+    sig = client().fetch_signals("demo", PODS, "app", NOW, with_cpu=False)
+    assert sig.cpu_samples_cores == ()
+    assert prom.queries("container_cpu_usage_seconds_total") == []
+
+
 def test_cpu_nan_points_are_skipped(rsps):
     FakeProm(rsps, cpu=matrix([0.1, "NaN"]))
     sig = client().fetch_signals("demo", PODS, "app", NOW)

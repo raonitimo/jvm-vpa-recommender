@@ -96,7 +96,12 @@ class PromClient:
     # ------------------------------------------------------------------ public
 
     def fetch_signals(
-        self, namespace: str, pods: Sequence[PodInfo], container: str, now: float
+        self,
+        namespace: str,
+        pods: Sequence[PodInfo],
+        container: str,
+        now: float,
+        with_cpu: bool = True,
     ) -> ContainerSignals:
         if not pods:
             return ContainerSignals(container_name=container)
@@ -117,7 +122,7 @@ class PromClient:
             heap_max_bytes=self._max_instant(
                 "heap_max", f"max(jvm_gc_max_data_size_bytes{{{sel}}})", now
             ),
-            cpu_samples_cores=self._cpu_samples(sel, now),
+            cpu_samples_cores=self._cpu_samples(sel, now) if with_cpu else (),
             oom_kill_events=self._oom_kills(sel, now),
             oome_events=self._oome_events(sel, now),
             pod_count=len(pods),

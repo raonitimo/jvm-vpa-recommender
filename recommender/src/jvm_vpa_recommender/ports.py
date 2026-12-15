@@ -29,9 +29,16 @@ class KubeError(Exception):
 
 class MetricsSource(Protocol):
     def fetch_signals(
-        self, namespace: str, pods: Sequence[PodInfo], container: str, now: float
+        self,
+        namespace: str,
+        pods: Sequence[PodInfo],
+        container: str,
+        now: float,
+        with_cpu: bool = True,
     ) -> ContainerSignals:
         """Return aggregated signals for ``container`` over ``pods``.
+
+        ``with_cpu=False`` skips the CPU usage query (the VPA does not control CPU).
 
         Raises PromError on failure. Missing series are NOT an error: they yield
         empty/None fields in the returned ContainerSignals.

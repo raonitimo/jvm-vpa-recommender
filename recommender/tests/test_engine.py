@@ -564,6 +564,17 @@ def test_cpu_percentile_times_headroom_hand_computed():
     assert d.reasons == {CPU: (Reason.CPU_TRACKING,)}
 
 
+def test_memory_only_policy_ignores_cpu_samples_and_publishes_no_cpu():
+    d = run(
+        sig(cpu_samples_cores=(0.5, 0.1, 0.3), gc_percent_windows=(1.0, 1.0, 1.0)),
+        policy=MEM_ONLY,
+        current=cur(),
+    )
+    assert CPU not in d.recommendation.target
+    assert CPU not in d.reasons
+    assert MEM in d.reasons
+
+
 def test_cpu_uses_configured_percentile_and_headroom():
     cfg = dataclasses.replace(
         CFG, cpu_percentile=50.0, cpu_headroom=1.0, cpu_granularity_cores=0.001
