@@ -9,7 +9,7 @@ RUN mvn -B -q package
 
 # Stage 2: minimal runtime. JVM memory flags are NOT set here: they are injected
 # through JAVA_TOOL_OPTIONS by the Deployment (see docs/CONTRACTS.md).
-FROM eclipse-temurin:21-jre@sha256:29a28010cbba870b62ada5c495c258393aef8476c9ba886059de4901024bbd6b
+FROM eclipse-temurin:24-jre@sha256:8cb2387a28af84cf0db0948d9c67d4480192f4e567027a3963f145d218e8b4f2
 RUN groupadd --system --gid 10001 app \
  && useradd --system --uid 10001 --gid app --no-create-home app
 WORKDIR /app
