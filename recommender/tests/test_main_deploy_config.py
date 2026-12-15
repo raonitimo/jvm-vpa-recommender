@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The shipped example config and ConfigMap must mirror the built-in defaults."""
+"""The example config and the ConfigMap mirror the built-in defaults (the ConfigMap is dry-run)."""
 
 from __future__ import annotations
 
@@ -18,6 +18,10 @@ def test_example_config_equals_defaults():
 
 
 def test_configmap_embeds_the_example_config():
-    cm = yaml.safe_load((DEPLOY / "configmap.yaml").read_text())
+    # The only deliberate difference: the shipped manifest starts in dry-run mode.
+    shipped = yaml.safe_load(
+        yaml.safe_load((DEPLOY / "configmap.yaml").read_text())["data"]["config.yaml"]
+    )
     example = yaml.safe_load((DEPLOY / "config.example.yaml").read_text())
-    assert yaml.safe_load(cm["data"]["config.yaml"]) == example
+    assert shipped.pop("dry_run") is True
+    assert shipped == {k: v for k, v in example.items() if k != "dry_run"}

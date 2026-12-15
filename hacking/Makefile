@@ -41,7 +41,7 @@ recommender-build: ## Build the recommender image and load it into kind
 	KUBECONFIG=$(KUBECFG) kind load docker-image jvm-vpa-recommender:dev --name vpa-lab
 
 recommender-deploy: ## Deploy the recommender (kustomize; config.example.yaml is documentation, not a manifest)
-	$(KCTL) apply -k ../deploy/recommender
+	$(KCTL) apply -k lab/recommender
 	$(KCTL) -n jvm-vpa-recommender rollout status deploy/jvm-vpa-recommender --timeout=120s
 
 e2e: ## Run the end-to-end scenarios S1-S9 (needs `make lab-tune`; ~3 h, see e2e/README.md; ARGS="S1 S3" selects)

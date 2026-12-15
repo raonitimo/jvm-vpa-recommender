@@ -32,7 +32,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: recommender
-          image: jvm-vpa-recommender:dev
+          image: jvm-vpa-recommender # set by kustomization.yaml (images:)
           imagePullPolicy: IfNotPresent
           args:
             - --config

@@ -1,0 +1,10 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# The lab runs the image built from this checkout (make -C hacking recommender-build), not the published one.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../../../deploy/recommender
+images:
+  - name: ghcr.io/raonitimo/jvm-vpa-recommender # the name after the base's own images: rewrite
+    newName: jvm-vpa-recommender
+    newTag: dev

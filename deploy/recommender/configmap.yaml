@@ -20,7 +20,7 @@ data:
     # Seconds between two iterations of the control loop.
     interval_seconds: 60
     # true: compute and log what would be patched, never patch the VPA.
-    dry_run: false
+    dry_run: true # ships safe: decisions are logged and exported, nothing is written to any VPA. Set false to apply.
     # Port serving /metrics, /healthz (readiness) and /livez (liveness).
     metrics_port: 9102
     # DEBUG, INFO, WARNING, ERROR or CRITICAL.

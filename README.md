@@ -7,7 +7,7 @@ instead of from raw container memory usage.
 
 > **Status: experimental.** Validated end to end on a local kind cluster with VPA 1.8.1 and a
 > G1GC Spring Boot app (nine scenarios, see [`hacking/e2e/README.md`](hacking/e2e/README.md)). Not yet tried on a real
-> cluster. Start with `dry_run: true` and do not point it at production first.
+> cluster. It installs in `dry_run` mode (logs only); do not point it at production first.
 
 ## Why
 
@@ -69,20 +69,28 @@ The reference scrape configuration is in
 
 ## Install
 
-There is no published image yet. Build it and push it to a registry your cluster can pull from:
+The image is published, multi-arch (`linux/amd64`, `linux/arm64`) and public:
+`ghcr.io/raonitimo/jvm-vpa-recommender`. The manifests pin it by digest, so you can install
+straight from GitHub, with nothing to clone or build:
 
 ```sh
-docker build -t REGISTRY/jvm-vpa-recommender:TAG recommender/
-docker push REGISTRY/jvm-vpa-recommender:TAG
+kubectl apply -k 'https://github.com/raonitimo/jvm-vpa-recommender/deploy/recommender?ref=main'
 ```
 
-Point the manifests at it, set your Prometheus URL, then apply:
+The shipped ConfigMap has **`dry_run: true`**: the recommender computes and logs every decision
+but writes nothing to any VPA, so this is safe to try. It expects Prometheus at
+`http://prometheus.monitoring.svc.cluster.local:9090`; **most clusters need a different URL**, so
+clone the repository and edit the ConfigMap instead:
 
 ```sh
-$EDITOR deploy/recommender/kustomization.yaml   # images: newName / newTag (or `kustomize edit set image`)
-$EDITOR deploy/recommender/configmap.yaml       # prometheus.url, and anything from "Configuration" below
+git clone https://github.com/raonitimo/jvm-vpa-recommender && cd jvm-vpa-recommender
+$EDITOR deploy/recommender/configmap.yaml   # prometheus.url first; dry_run later; see "Configuration" below
 kubectl apply -k deploy/recommender
 ```
+
+To run your own build instead, push it to a registry your cluster can pull from and point the
+manifests at it: `docker build -t REGISTRY/jvm-vpa-recommender:TAG recommender/ && docker push ...`, then
+`(cd deploy/recommender && kustomize edit set image jvm-vpa-recommender=REGISTRY/jvm-vpa-recommender:TAG)`.
 
 This creates the `jvm-vpa-recommender` namespace, a least-privilege `ClusterRole` (read VPAs,
 pods and workloads; write only `verticalpodautoscalers/status`), the ConfigMap, a Service and a
@@ -124,9 +132,10 @@ spec:
         maxAllowed: {cpu: "2", memory: 4Gi}      # ...or above; hitting it is logged as capped_at_max
 ```
 
-**Try it safely first:** set `dry_run: true` in the ConfigMap (or run with `--dry-run`). The
-recommender then computes and logs every decision without writing anything to the VPA. When
-the logs look right, set it back to `false`.
+**Try it safely first.** The shipped ConfigMap has `dry_run: true`: the recommender computes and
+logs every decision (and exports its metrics) without writing anything to the VPA. Watch the
+logs (`kubectl -n jvm-vpa-recommender logs deploy/jvm-vpa-recommender`); when the decisions look
+right for your workload, set `dry_run: false` in the ConfigMap and restart the Deployment.
 
 `Recreate` matters: the JVM does not resize its heap at runtime, so a new memory size only
 takes effect when the pod is replaced. The VPA updater evicts a pod when its current request is
@@ -150,7 +159,7 @@ The settings you will most likely touch:
 | Key | Default | Meaning |
 |---|---|---|
 | `prometheus.url` | `http://prometheus.monitoring.svc.cluster.local:9090` | Where to query. Use `JVM_VPA_PROMETHEUS_TOKEN` for a bearer token. |
-| `dry_run` | `false` | Log decisions, never patch. |
+| `dry_run` | `false` (`true` in the shipped manifest) | Log decisions, never patch. |
 | `interval_seconds` | `60` | Seconds between loop iterations. |
 | `engine.gc_high_percent` | `5.0` | Scale **up** when GC time is above this in all of the newest windows. |
 | `engine.gc_low_percent` | `1.0` | Scale **down** only when GC time is below this in all of the newest windows. |

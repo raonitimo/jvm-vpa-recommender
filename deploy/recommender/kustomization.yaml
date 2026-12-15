@@ -1,7 +1,10 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Install with:  kubectl apply -k deploy/recommender
-# Point it at your own image without editing the manifests:
+# or straight from GitHub (pin ?ref= to a commit or tag):
+#   kubectl apply -k 'https://github.com/raonitimo/jvm-vpa-recommender/deploy/recommender?ref=main'
+# Use your own build instead of the published image:
 #   (cd deploy/recommender && kustomize edit set image jvm-vpa-recommender=REGISTRY/jvm-vpa-recommender:TAG)
+# The image below is pinned by digest (built from commit 72659ae); bump it when you update.
 # config.example.yaml is documentation (every setting with its default), not a manifest.
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
@@ -14,5 +17,5 @@ resources:
   - deployment.yaml
 images:
   - name: jvm-vpa-recommender
-    newName: jvm-vpa-recommender
-    newTag: dev
+    newName: ghcr.io/raonitimo/jvm-vpa-recommender
+    digest: sha256:be76997ef999a5217d60b376d7d2b4687bda382e836a8a3855fee66629eb3874
