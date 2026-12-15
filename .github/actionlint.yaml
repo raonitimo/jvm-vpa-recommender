@@ -1,0 +1,8 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# actionlint predates GitHub's `$/` self-repository syntax for reusable workflows
+# (https://docs.github.com/en/actions/how-tos/reuse-automations/reuse-workflows) and reports it as
+# an invalid reference. Drop this file when the actionlint you use accepts `$/`.
+paths:
+  .github/workflows/images.yml:
+    ignore:
+      - 'reusable workflow call "\$/\.github/workflows/build-image\.yml" at "uses" is not following the format'

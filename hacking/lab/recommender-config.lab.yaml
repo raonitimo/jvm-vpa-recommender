@@ -1,0 +1,42 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Lab-speed recommender configuration. Replaces the ConfigMap of
+# deploy/recommender/configmap.yaml (same name, namespace and key) so the end-to-end
+# scenarios finish in minutes instead of hours. Applied only by `make lab-tune`,
+# reverted by `make lab-untune`. NEVER use these values in production.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: jvm-vpa-recommender
+  namespace: jvm-vpa-recommender
+  labels:
+    app.kubernetes.io/name: jvm-vpa-recommender
+    jvm-vpa-recommender/profile: lab
+data:
+  config.yaml: |
+    # SPDX-License-Identifier: AGPL-3.0-or-later
+    # Lab profile: every key not listed here keeps its built-in default.
+    recommender_name: jvm-vpa-recommender
+    # One loop every 15 s (production: 60 s).
+    interval_seconds: 15
+    log_level: INFO
+
+    prometheus:
+      url: http://prometheus.monitoring.svc.cluster.local:9090
+      # GC / live-set windows: 3 windows of 60 s.
+      gc_window_seconds: 60
+      gc_windows: 3
+      # OOM lookback (production: 900 s).
+      oom_lookback_seconds: 300
+      # CPU lookback 5 min instead of 1 h, otherwise a 2-4 minute CPU burn (S7)
+      # never reaches the p90 of the pooled samples. Deviation from "everything
+      # else default", required by scenario S7.
+      cpu_lookback_seconds: 300
+
+    engine:
+      # Minimum seconds between two recommendation changes (production: 900).
+      cooldown_seconds: 120
+      # Minimum seconds after a change before a scale-down (production: 3600).
+      scale_down_cooldown_seconds: 300
+      # Ignore signals while the youngest pod is younger than this (production: 300).
+      warmup_seconds: 90
+      cpu_settle_seconds: 300  # = cpu_lookback_seconds

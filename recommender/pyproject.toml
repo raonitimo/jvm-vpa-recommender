@@ -1,0 +1,41 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "jvm-vpa-recommender"
+version = "0.1.0"
+description = "A Kubernetes VPA recommender that sizes JVM memory from GC time and CPU from usage."
+requires-python = ">=3.11"
+license = "AGPL-3.0-or-later"
+keywords = ["kubernetes", "vpa", "autoscaling", "jvm", "java", "gc"]
+dependencies = [
+    "kubernetes>=29",
+    "requests>=2.31",
+    "prometheus-client>=0.20",
+    "PyYAML>=6",
+]
+
+[project.urls]
+Repository = "https://github.com/raonitimo/jvm-vpa-recommender"
+Issues = "https://github.com/raonitimo/jvm-vpa-recommender/issues"
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "pytest-cov>=5", "responses>=0.25", "ruff>=0.5"]
+
+[project.scripts]
+jvm-vpa-recommender = "jvm_vpa_recommender.main:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra"
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "SIM"]

@@ -1,0 +1,106 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+#
+# Build the container images, but only the ones whose sources changed:
+#   recommender/**   -> ghcr.io/<owner>/jvm-vpa-recommender  (linux/amd64 + linux/arm64)
+#   hacking/app/**   -> ghcr.io/<owner>/jvm-vpa-demo-app     (linux/amd64; lab tool)
+# A change to this workflow or to build-image.yml rebuilds both, to exercise the pipeline.
+#
+#   push to main      build the changed images and push them (tags: edge, sha-<short>)
+#   push of a v* tag  build and push the recommender (tags: <version>, <major>.<minor>, latest)
+#   pull request      build the changed images, never push
+name: images
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+
+# Deny everything by default; each job asks for exactly what it needs.
+permissions: {}
+
+concurrency:
+  group: images-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  changes:
+    name: Detect what changed
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      recommender: ${{ steps.diff.outputs.recommender }}
+      app: ${{ steps.diff.outputs.app }}
+    steps:
+      - name: Check out the repository (full history, to diff against the previous tip)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Decide which images to build
+        id: diff
+        # Untrusted-looking event data goes through env, never straight into the script.
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          REF_TYPE: ${{ github.ref_type }}
+          PUSH_BEFORE: ${{ github.event.before }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          set -euo pipefail
+
+          emit() { echo "recommender=$1" >> "$GITHUB_OUTPUT"; echo "app=$2" >> "$GITHUB_OUTPUT"; echo "recommender=$1 app=$2"; }
+
+          # A release tag publishes the recommender; the demo app is a lab tool.
+          if [ "$REF_TYPE" = "tag" ]; then emit true false; exit 0; fi
+
+          if [ "$EVENT_NAME" = "pull_request" ]; then base="$PR_BASE"; else base="$PUSH_BEFORE"; fi
+
+          # No usable base (first push of a branch, force push, unknown commit): build everything.
+          if [ -z "$base" ] || [ "$base" = "0000000000000000000000000000000000000000" ] \
+             || ! git cat-file -e "${base}^{commit}" 2>/dev/null; then
+            echo "no comparable base commit: building everything"
+            emit true true; exit 0
+          fi
+
+          changed="$(git diff --name-only "$base" HEAD)"
+          echo "changed files:"
+          while IFS= read -r f; do echo "  $f"; done <<< "$changed"
+
+          pipeline='^\.github/workflows/(images|build-image)\.yml$'
+          rec=false; app=false
+          if echo "$changed" | grep -Eq "^recommender/|$pipeline"; then rec=true; fi
+          if echo "$changed" | grep -Eq "^hacking/app/|$pipeline"; then app=true; fi
+          emit "$rec" "$app"
+
+  recommender:
+    name: Recommender image
+    needs: changes
+    if: needs.changes.outputs.recommender == 'true'
+    permissions:
+      contents: read # the called workflow checks out the repository
+      packages: write # the called workflow pushes the image to ghcr.io
+    # `$/` is GitHub's self-repository reference (recommended; resolves to the running commit and
+    # counts as pinned). actionlint < 1.8 does not know it yet: see ../actionlint.yaml.
+    uses: $/.github/workflows/build-image.yml
+    with:
+      image: jvm-vpa-recommender
+      context: recommender
+      platforms: linux/amd64,linux/arm64
+
+  app:
+    name: Demo app image
+    needs: changes
+    if: needs.changes.outputs.app == 'true'
+    permissions:
+      contents: read # the called workflow checks out the repository
+      packages: write # the called workflow pushes the image to ghcr.io
+    # `$/` is GitHub's self-repository reference (recommended; resolves to the running commit and
+    # counts as pinned). actionlint < 1.8 does not know it yet: see ../actionlint.yaml.
+    uses: $/.github/workflows/build-image.yml
+    with:
+      image: jvm-vpa-demo-app
+      context: hacking/app
+      platforms: linux/amd64

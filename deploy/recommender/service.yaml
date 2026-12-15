@@ -1,0 +1,16 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+apiVersion: v1
+kind: Service
+metadata:
+  name: jvm-vpa-recommender
+  namespace: jvm-vpa-recommender
+  labels:
+    app.kubernetes.io/name: jvm-vpa-recommender
+spec:
+  selector:
+    app.kubernetes.io/name: jvm-vpa-recommender
+  ports:
+    - name: metrics
+      port: 9102
+      targetPort: metrics
+      protocol: TCP

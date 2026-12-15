@@ -1,0 +1,90 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Full example configuration for jvm-vpa-recommender. Every key is optional and
+# the values shown are the built-in defaults. Unknown keys are rejected.
+#
+# Environment overrides (win over this file):
+#   JVM_VPA_PROMETHEUS_URL, JVM_VPA_PROMETHEUS_TOKEN, JVM_VPA_LOG_LEVEL, JVM_VPA_DRY_RUN
+
+# Only VPAs listing this name in spec.recommenders[].name are handled.
+recommender_name: jvm-vpa-recommender
+# Seconds between two iterations of the control loop.
+interval_seconds: 60
+# true: compute and log what would be patched, never patch the VPA.
+dry_run: false
+# Port serving /metrics, /healthz (readiness) and /livez (liveness).
+metrics_port: 9102
+# DEBUG, INFO, WARNING, ERROR or CRITICAL.
+log_level: INFO
+
+prometheus:
+  url: http://prometheus.monitoring.svc.cluster.local:9090
+  # Bearer token; prefer the JVM_VPA_PROMETHEUS_TOKEN environment variable.
+  token: null
+  timeout_seconds: 10
+  # Size of each GC-time / live-set window, in seconds.
+  gc_window_seconds: 60
+  # How many consecutive windows to fetch (must be >= engine.gc_windows_required).
+  gc_windows: 3
+  # Lookback for CPU usage samples, in seconds.
+  cpu_lookback_seconds: 3600
+  # Resolution of the CPU range query, in seconds.
+  cpu_step_seconds: 15
+  # Lookback for OOMKill events, in seconds (keep equal to engine.cooldown_seconds
+  # to avoid repeated bumps for the same kill).
+  oom_lookback_seconds: 900
+  # Where the live-set windows come from:
+  #   heap_min (default): minimum of jvm_memory_used_bytes{area="heap"} over each window,
+  #     gated by at least one GC having run in that window (a window without a GC yields
+  #     no sample, because on an idle pod the heap holds uncollected garbage).
+  #   gauge: jvm_gc_live_data_size_bytes; the alternative, but the Micrometer gauge may
+  #     read 0 or go stale for minutes after a release.
+  live_set_source: heap_min
+
+engine:
+  # --- memory, driven by GC time ---
+  # Scale up when ALL of the newest windows are above this GC percentage.
+  gc_high_percent: 5.0
+  # Scale down only when ALL of the newest windows are below this GC percentage.
+  gc_low_percent: 1.0
+  # Early warning: scale up when live_set / heap_max is above this for ALL newest windows.
+  live_set_high_ratio: 0.80
+  # Sizing goal: choose the memory that brings live_set / heap_max back to this ratio.
+  live_set_target_ratio: 0.60
+  # A single scale-up never exceeds baseline * this factor.
+  max_up_step_factor: 1.5
+  # How many of the newest windows must agree before acting.
+  gc_windows_required: 3
+  # Memory increase per scale-up, as a fraction of the baseline.
+  scale_up_step: 0.25
+  # Memory decrease per scale-down, as a fraction of the baseline.
+  scale_down_step: 0.10
+  # Scale down only when live_set / heap_max is below this ratio.
+  scale_down_max_live_set_ratio: 0.5
+  # Multiplier applied to the baseline after an OOMKill.
+  oom_bump_factor: 1.5
+  # Minimum seconds between any two recommendation changes.
+  cooldown_seconds: 900
+  # Minimum seconds after a change before a scale-down is allowed.
+  scale_down_cooldown_seconds: 3600
+  # Ignore GC signals while the youngest pod is younger than this (seconds).
+  warmup_seconds: 300
+  # Memory targets are rounded up to a multiple of this (bytes; "16Mi" also works).
+  memory_granularity_bytes: 16777216
+
+  # --- cpu, driven by usage ---
+  # Percentile of the pooled CPU usage samples.
+  cpu_percentile: 90.0
+  # Multiplier on top of the percentile.
+  cpu_headroom: 1.15
+  # CPU targets are rounded up to a multiple of this (cores).
+  cpu_granularity_cores: 0.01
+  # Dead band: keep the current CPU target unless usage moved it by at least this fraction
+  # (avoids target jitter and the pod restarts it would cause). 0 disables.
+  cpu_change_threshold: 0.15
+  # The CPU usage window must lie entirely after warm-up: CPU is held until the youngest pod is
+  # older than warmup_seconds + this. Keep equal to prometheus.cpu_lookback_seconds.
+  cpu_settle_seconds: 3600
+
+  # --- bounds published around the target ---
+  lower_bound_factor: 0.9
+  upper_bound_factor: 1.25

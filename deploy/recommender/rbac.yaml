@@ -1,0 +1,38 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Least privilege: read VPAs, write only their status, read pods and the
+# workload kinds needed to resolve a VPA targetRef to pods. No secrets, no wildcards.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: jvm-vpa-recommender
+  labels:
+    app.kubernetes.io/name: jvm-vpa-recommender
+rules:
+  - apiGroups: ["autoscaling.k8s.io"]
+    resources: ["verticalpodautoscalers"]
+    verbs: ["get", "list", "watch"]
+  # The recommendation is written to the status subresource.
+  - apiGroups: ["autoscaling.k8s.io"]
+    resources: ["verticalpodautoscalers/status"]
+    verbs: ["get", "patch", "update"]
+  - apiGroups: [""]
+    resources: ["pods"]
+    verbs: ["get", "list"]
+  - apiGroups: ["apps"]
+    resources: ["deployments", "statefulsets", "daemonsets", "replicasets"]
+    verbs: ["get", "list"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: jvm-vpa-recommender
+  labels:
+    app.kubernetes.io/name: jvm-vpa-recommender
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: jvm-vpa-recommender
+subjects:
+  - kind: ServiceAccount
+    name: jvm-vpa-recommender
+    namespace: jvm-vpa-recommender
