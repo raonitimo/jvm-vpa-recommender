@@ -24,21 +24,24 @@ vulnerability reporting (the *Security* tab) instead.
 You need Python 3.11+. The unit tests need nothing else.
 
 ```sh
-cd recommender
-python3.11 -m venv .venv
-.venv/bin/pip install -e '.[dev]'
+python3.11 -m venv recommender/.venv
+recommender/.venv/bin/pip install -e 'recommender[dev]'
 ```
 
-From the repository root:
+The project's checks are [pre-commit](https://pre-commit.com) hooks, defined in
+`.pre-commit-config.yaml`: ruff (lint and format), the unit tests, shellcheck for the lab scripts,
+and actionlint and zizmor for the workflows. Install them once and they run on every commit:
 
 ```sh
-make test      # unit tests (pytest)
-make lint      # ruff check
-cd recommender && .venv/bin/ruff format --check .
+pip install pre-commit        # or: pipx install pre-commit / brew install pre-commit
+pre-commit install
+pre-commit run --all-files    # run everything by hand
 ```
 
-All three must pass before you open a pull request. Ruff is configured in
-`recommender/pyproject.toml` (line length 100).
+CI runs the very same hooks (`.github/workflows/ci.yml`), on Python 3.11 and 3.12, so a green local
+run means a green pull request. To iterate on the tests alone:
+`recommender/.venv/bin/pytest recommender/tests`. Ruff is configured in `recommender/pyproject.toml`
+(line length 100). The pytest hook expects `recommender/.venv` to exist, as created above.
 
 ## How we write code
 
@@ -55,9 +58,10 @@ All three must pass before you open a pull request. Ruff is configured in
 - **Observability is part of the feature.** A new decision path needs a `Reason`, a log field
   that explains it and, when useful, a metric. The goal is to answer "why did it do that?" from
   the logs alone.
-- Design decisions and their evidence live in [`docs/CONTRACTS.md`](docs/CONTRACTS.md). If you
-  change decision semantics, queries or interfaces, update it in the same pull request (add an
-  amendment that says what changed and why).
+- **The decision rules are documented in the docstring of
+  [`engine.py`](recommender/src/jvm_vpa_recommender/engine.py).** If you change them, update the
+  docstring in the same pull request. The measurements behind the thresholds and the PromQL are in
+  [`hacking/docs/`](hacking/docs/); add yours there when you settle a question with an experiment.
 
 ## Running the end-to-end lab
 
@@ -67,10 +71,10 @@ that load it and assert what the recommender and the VPA do. Everything is under
 [`hacking/`](hacking/README.md):
 
 ```sh
-make cluster-up infra-up
-make app-build app-deploy recommender-build recommender-deploy
-make lab-tune
-make e2e ARGS="S2"        # one scenario; plain `make e2e` runs all nine (about three hours)
+make -C hacking cluster-up infra-up
+make -C hacking app-build app-deploy recommender-build recommender-deploy
+make -C hacking lab-tune
+make -C hacking e2e ARGS="S2"        # one scenario; plain `make -C hacking e2e` runs all nine (about three hours)
 ```
 
 You do not need to run all nine for every change; run the ones that exercise what you touched
@@ -82,7 +86,8 @@ a bare `kubectl` call to a script.
 
 ## Container images and CI
 
-The images are built by `.github/workflows/images.yml`, only for what changed:
+Besides `ci.yml` (the pre-commit hooks), the images are built by `.github/workflows/images.yml`,
+only for what changed:
 `recommender/**` rebuilds the recommender image, `hacking/app/**` the demo app image. Pushes to
 `main` publish to `ghcr.io`; pull requests build without pushing.
 
@@ -95,19 +100,16 @@ The images are built by `.github/workflows/images.yml`, only for what changed:
 - Never use `pull_request_target`, never interpolate `${{ ... }}` directly into a `run:` script
   (pass it through `env:`), and give each job only the `permissions` it needs.
 
-Dependabot proposes the bumps. Before changing a workflow, lint it:
-
-```sh
-actionlint
-zizmor --pedantic .github
-```
+Dependabot proposes the bumps; the pre-commit hooks pinned in `.pre-commit-config.yaml` follow the
+same rule. `pre-commit run --all-files` runs actionlint and zizmor (`--pedantic`) on every workflow,
+so an unpinned action or an unsafe `${{ }}` fails before it reaches review.
 
 ## Pull requests
 
 - Keep them small and focused: one behaviour change or one fix per pull request.
 - Use a descriptive title in the style of the history (`feat(engine): ...`, `fix(clients): ...`,
   `docs: ...`, `test: ...`) and explain *why* in the description, not only what.
-- Include what you ran: `make test`, `make lint`, and which e2e scenarios if relevant.
+- Include what you ran: `pre-commit run --all-files`, and which e2e scenarios if relevant.
 - Be ready to adjust: reviews here are about keeping the decision logic predictable and the
   signals trustworthy.
 

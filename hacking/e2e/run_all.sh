@@ -9,7 +9,7 @@
 # Env:   STOP_ON_FAIL=1 stops after the first failed scenario (default: keep going)
 #
 # Console output of every step is kept in hacking/e2e/runs/<timestamp>-run_all/<step>.log; each
-# scenario also writes its own snapshot directory (see docs/E2E.md).
+# scenario also writes its own snapshot directory (see hacking/e2e/README.md).
 set -euo pipefail
 DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT="$(cd "${DIR}/../.." && pwd)"

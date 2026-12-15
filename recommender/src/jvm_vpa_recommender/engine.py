@@ -3,22 +3,66 @@
 
 ``decide`` has no I/O, no clock and no globals; time is passed in as ``now``.
 
-Semantics follow docs/CONTRACTS.md ("Decision semantics the engine must implement").
-Where the contract is silent, the engine picks the safest behaviour (never shrink
-memory when unsure):
+Memory (the only resource that touches ``ContainerState.last_change_*``)
+------------------------------------------------------------------------
+The baseline of a step is, in this order: the current recommendation's target, the largest
+current pod request, ``policy.min_allowed``. Rules, first match wins (``N`` is
+``gc_windows_required``; windows are ordered oldest to newest and only the newest ``N`` count):
+
+1. No GC windows, no live-set windows and no OOM/OOME events -> keep, ``NO_DATA``.
+2. Unless an OOM/OOME is present: pods younger than ``warmup_seconds`` (or of unknown age)
+   -> keep, ``WARMUP``; the previous target not yet reflected in the pods' requests (they differ by
+   more than one granule) -> keep, ``PENDING_ROLLOUT``. Both stop proportional scale-ups from
+   compounding while pods still carry the old request.
+3. Less than ``cooldown_seconds`` since the last change -> keep, ``COOLDOWN`` (also for a bump).
+4. An OOMKill (``oom_kill_events``) or a heap ``OutOfMemoryError`` (``oome_events``, exit code 3
+   under ``-XX:+ExitOnOutOfMemoryError``) -> ``baseline * oom_bump_factor``; reasons ``OOM_BUMP``
+   and/or ``OOME_BUMP`` (both are reported when both are present, ``OOM_BUMP`` first).
+5. Scale up when the newest ``N`` windows all satisfy either trigger:
+   GC time above ``gc_high_percent`` (``SCALE_UP_GC``) or live set / max heap above
+   ``live_set_high_ratio`` (``SCALE_UP_LIVE_SET``; GC time alone reacts too late, it stays near
+   zero until the live set is about 90% of the heap). GC sizing: ``baseline * (1 + scale_up_step)``.
+   Live-set sizing: ``newest_live / live_set_target_ratio / (heap_max / request)`` (the memory at
+   which the live set would be back at the target ratio), or the GC step when the heap fraction is
+   unknown. When both fire the larger wins; the result is at least one GC step and at most
+   ``baseline * max_up_step_factor``.
+6. Scale down when the newest ``N`` windows all have GC time below ``gc_low_percent`` and live set /
+   max heap below ``scale_down_max_live_set_ratio`` (unknown live data blocks it), and
+   ``scale_down_cooldown_seconds`` have passed since the last change. Target:
+   ``max(baseline * (1 - scale_down_step), live-set-proportional floor)``. If that is not below the
+   baseline (pinned by ``min_allowed`` or the floor) the answer is ``STEADY``.
+7. Otherwise ``STEADY``.
+
+Memory targets are rounded up to ``memory_granularity_bytes`` and clamped to
+``min_allowed``/``max_allowed``; ``CAPPED_AT_MAX`` is reported when the maximum clamps an increase.
+
+CPU
+---
+No samples -> keep, ``NO_DATA``. Otherwise ``percentile(samples, cpu_percentile) * cpu_headroom``,
+rounded up and clamped, ``CPU_TRACKING``. When a baseline exists the target is held while pods are
+warming up (``WARMUP`` until the youngest pod is older than ``warmup_seconds + cpu_settle_seconds``,
+so the usage window holds no start-up burst), during ``cooldown_seconds`` since the last CPU change
+(its own clock, ``ContainerState.cpu_last_change_at``, so CPU never delays a memory decision), and
+when the new target differs from the baseline by less than ``cpu_change_threshold`` (``STEADY``).
+Without the dead band the p90 moved every loop and every move re-published bounds and evictions.
+
+Bounds
+------
+``lower_bound``/``upper_bound`` are the target times ``lower_bound_factor``/``upper_bound_factor``,
+except that for memory a pod request different from the target is kept OUTSIDE the range on every
+loop (largest request above the target -> ``upper`` below it; smallest request below -> ``lower``
+above it), not only on the loop that decides the change. The stock VPA updater evicts only pods
+whose request is outside the bounds, so otherwise a pod left over from a rollout would never be
+replaced once the decision went back to ``STEADY``.
+
+Where the rules are silent the engine picks the safest behaviour (never shrink memory when unsure):
 
 * Unknown youngest-pod age (``None``) is treated as "still warming up".
 * Scale-down needs a known live set and a positive heap max; otherwise it is blocked.
-* Memory with no known baseline (no current target, no current requests, no
-  ``min_allowed``) cannot be stepped: the result is "keep" with ``NO_DATA`` and no value.
-* A *kept* resource is reported unchanged (baseline value, previous ``uncapped_target``
-  when there is one); it is never re-rounded or re-clamped.
-* ``CAPPED_AT_MAX`` is only reported for memory increases, as the contract says.
-* Amendment 3: ``oome_events`` bumps exactly like ``oom_kill_events`` (reason OOME_BUMP);
-  with both positive one bump is applied and both reasons are reported, OOM_BUMP first.
-* Amendment 2: NO_DATA needs no GC windows, no live-set windows and no OOM; a pending
-  rollout (current target and pod request differ by more than one granule) holds memory
-  (PENDING_ROLLOUT, after warm-up, before cooldown, never for the OOM bump).
+* Memory with no known baseline (no current target, no current requests, no ``min_allowed``)
+  cannot be stepped: the result is "keep" with ``NO_DATA`` and no value.
+* A *kept* resource is reported unchanged (baseline value, previous ``uncapped_target`` when
+  there is one); it is never re-rounded or re-clamped.
 """
 
 from __future__ import annotations
@@ -296,7 +340,7 @@ def _memory_intent(
     config: EngineConfig,
     now: float,
 ) -> tuple[tuple[Reason, ...], _Wanted | None]:
-    """Walk the contract's decision list; return (reasons, wanted-size function or None to keep)."""
+    """Walk the memory rules of the module docstring: (reasons, wanted-size function or None)."""
     bump_reasons = _bump_reasons(signals)
     oom = bool(bump_reasons)
     if not signals.gc_percent_windows and not signals.live_set_bytes_windows and not oom:

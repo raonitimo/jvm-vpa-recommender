@@ -1,0 +1,53 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+#
+# The project's checks (tests, lint, shell and workflow linters) are the pre-commit hooks of
+# .pre-commit-config.yaml; this workflow just runs all of them, so local and CI cannot drift apart.
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions: {}
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  PIP_DISABLE_PIP_VERSION_CHECK: "1"
+
+jobs:
+  checks:
+    name: Hooks (Python ${{ matrix.python }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read # check out the repository
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.11", "3.12"] # 3.11 is the minimum the package supports, 3.12 the one in the image
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ matrix.python }}
+
+      # The pytest hook runs recommender/.venv/bin/pytest, the same path a contributor uses locally.
+      - name: Install the recommender and its dev dependencies
+        run: |
+          python -m venv recommender/.venv
+          recommender/.venv/bin/pip install -e 'recommender[dev]'
+
+      - name: Install pre-commit (versions and hashes pinned)
+        run: python -m pip install --require-hashes -r .github/ci/requirements.txt
+
+      - name: Run every hook
+        run: pre-commit run --all-files --show-diff-on-failure --color always

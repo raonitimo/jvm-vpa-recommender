@@ -49,7 +49,7 @@ def test_empty_sections_are_defaults(write):
     assert load_config(write("prometheus:\nengine:\n")) == AppConfig()
 
 
-def test_amendment_defaults():
+def test_live_set_defaults():
     cfg = load_config(None)
     assert cfg.prometheus.gc_window_seconds == 60
     assert cfg.prometheus.oom_lookback_seconds == 900

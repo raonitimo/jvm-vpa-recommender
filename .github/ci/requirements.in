@@ -1,0 +1,3 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Tools the CI installs. Pinned with hashes in requirements.txt (regenerate: see the header there).
+pre-commit==4.7.0

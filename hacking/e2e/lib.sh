@@ -376,7 +376,7 @@ heap_max_of() {
   if [ -z "$v" ]; then v="$(prom_value "max(jvm_memory_max_bytes{$(_sel "$1"),area=\"heap\"})")"; fi
   printf '%s' "$v"
 }
-# Live set as the recommender sees it (live_set_source = heap_min, Amendment 4): the minimum
+# Live set as the recommender sees it (live_set_source = heap_min): the minimum
 # total heap used over the last 60 s, GATED on at least one GC in that window (otherwise the
 # value is just uncollected garbage, or nothing at all). Empty when no GC ran in the last 60 s.
 live_set_of() {

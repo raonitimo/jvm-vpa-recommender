@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Shared data model: the contract between the engine, the clients and the loop.
+"""Shared data model: the vocabulary of the engine, the clients and the loop.
 
 Units used everywhere inside the program:
   * CPU     -> cores (float), e.g. 0.25 == 250m

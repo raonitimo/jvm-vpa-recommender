@@ -417,7 +417,7 @@ def test_scale_down_pinned_by_min_is_steady_and_leaves_state_unchanged():
     )
     assert mem_target(d) == 512 * MIB
     assert d.state == NO_STATE
-    # Amendment 1: not below the baseline -> STEADY, never SCALE_DOWN.
+    # Not below the baseline -> STEADY, never SCALE_DOWN.
     assert d.reasons[MEM] == (Reason.STEADY,)
 
 
@@ -861,7 +861,7 @@ def test_random_signals_respect_cooldowns():
             assert t2 - t1 >= CFG.scale_down_cooldown_seconds
 
 
-# --- amendment 1: live-set trigger and proportional sizing ---
+# --- live-set trigger and proportional sizing ---
 
 REQ512 = {MEM: 512.0 * MIB}
 HEAP358 = 358.0 * MIB
@@ -1167,7 +1167,7 @@ def test_cpu_bounds_are_not_forced_around_the_request():
     assert upper == pytest.approx(0.29)
 
 
-# --- amendment 2: live windows alone, pending rollout ---
+# --- live windows alone, pending rollout ---
 
 
 def test_live_windows_alone_are_data_and_can_scale_up():
@@ -1278,7 +1278,7 @@ def test_proportional_scale_up_does_not_compound_while_pods_lag():
     assert later.reasons[MEM] == (Reason.PENDING_ROLLOUT,)
 
 
-# --- amendment 3: heap OutOfMemoryError ---
+# --- heap OutOfMemoryError ---
 
 
 def test_oome_bumps_like_an_oom_kill_with_its_own_reason():

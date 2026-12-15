@@ -6,7 +6,7 @@ itself reports (GC time and live-set size) and container **CPU** from observed u
 instead of from raw container memory usage.
 
 > **Status: experimental.** Validated end to end on a local kind cluster with VPA 1.8.1 and a
-> G1GC Spring Boot app (nine scenarios, see [`docs/E2E.md`](docs/E2E.md)). Not yet tried on a real
+> G1GC Spring Boot app (nine scenarios, see [`hacking/e2e/README.md`](hacking/e2e/README.md)). Not yet tried on a real
 > cluster. Start with `dry_run: true` and do not point it at production first.
 
 ## Why
@@ -171,7 +171,7 @@ persist for about three minutes before memory is raised.
 
 ## What it decides
 
-Per VPA container, every iteration (details and exact rules in [`docs/CONTRACTS.md`](docs/CONTRACTS.md)):
+Per VPA container, every iteration (the exact rules are in the docstring of [`engine.py`](recommender/src/jvm_vpa_recommender/engine.py)):
 
 **Memory**
 
@@ -230,7 +230,7 @@ Every decision carries a **reason** (`scale_up_gc`, `scale_up_live_set`, `scale_
 Contributions are welcome. Please read [`CONTRIBUTING.md`](CONTRIBUTING.md): it covers the
 development setup, the test-first workflow and how to run the local lab. The lab
 (kind cluster, demo app, load scripts and the end-to-end scenarios) lives in
-[`hacking/`](hacking/README.md); design notes and measurements are in [`docs/`](docs/).
+[`hacking/`](hacking/README.md); the measurements behind the thresholds are in [`hacking/docs/`](hacking/docs/).
 
 ## License
 

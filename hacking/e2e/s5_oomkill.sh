@@ -11,7 +11,7 @@
 # garbage -> ~460) => RSS ~ 460 + 150 = 610 MiB; + 256 MiB direct = ~866 MiB > 768 MiB.
 # The limit is crossed after ~160 MiB of direct memory, and a heap OutOfMemoryError cannot come
 # first because the heap never exceeds its 460 MiB cap while only 85% is retained.
-# All numbers are recomputed from the live pod (limit, heapMaxBytes); see docs/E2E.md.
+# All numbers are recomputed from the live pod (limit, heapMaxBytes); see hacking/e2e/README.md.
 #
 # It first resets the VPA to the Deployment's own requests so the pod starts at the sizing
 # above. S5_RESET=0 skips that.
@@ -60,7 +60,7 @@ info "start" "victim ${victim}, request $(fmt_mem "$req0"), restarts ${r0}, targ
 # first) and the direct-memory cap must be enough to cross the limit.
 heap="$(heap_max_of "$victim")"
 if is_num "$heap" && is_num "$req0"; then
-  nonheap=157286400 # ~150 MiB measured in docs/EXPERIMENTS.md
+  nonheap=157286400 # ~150 MiB measured in hacking/docs/EXPERIMENTS.md
   headroom="$(calc0 "$req0 - $heap - $nonheap")"
   info "memory arithmetic" "limit $(fmt_mem "$req0") - heap max $(fmt_mem "$heap") - ~150MiB non-heap = $(fmt_mem "$headroom") of headroom; direct cap 256MiB"
   cmp_num "$headroom" lt 268435456 || precondition_failed "headroom $(fmt_mem "$headroom") is not below the 256 MiB direct cap: the limit cannot be crossed with off-heap memory"

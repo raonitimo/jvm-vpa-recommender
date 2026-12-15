@@ -1,7 +1,7 @@
 # Load scenarios
 
 Bash + `curl` drivers for the demo app (`hacking/app/`). They are the building
-blocks of the end-to-end scenarios (see `docs/E2E.md`). S6 (Prometheus down) and S8 (limit
+blocks of the end-to-end scenarios (see `hacking/e2e/README.md`). S6 (Prometheus down) and S8 (limit
 semantics) need no app load: they are cluster-side checks.
 
 Every script is `set -euo pipefail`, shellcheck-clean, prints usage with

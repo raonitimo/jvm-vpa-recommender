@@ -7,7 +7,7 @@
 #
 #   updater-tune.sh apply | restore | show
 #
-# Lab flags (VPA 1.8.1, names taken from docs/INFRA-FINDINGS.md):
+# Lab flags (VPA 1.8.1, names taken from hacking/docs/INFRA-FINDINGS.md):
 #   --updater-interval=15s
 #       Default 1m. Faster eviction cycles.
 #   The in-bounds eviction flags (--in-recommendation-bounds-eviction-lifetime-threshold,

@@ -1,0 +1,57 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+#
+# The project's checks, as git hooks. Install once, from the repository root:
+#
+#     pip install pre-commit        # or: pipx install pre-commit / brew install pre-commit
+#     pre-commit install
+#
+# Run everything by hand with `pre-commit run --all-files`. CI runs exactly this file
+# (.github/workflows/ci.yml), so a green local run means a green CI.
+#
+# Every hook repository is pinned by commit SHA, with the tag in the trailing comment.
+# `pre-commit autoupdate --freeze` bumps them; Dependabot proposes the same bumps.
+minimum_pre_commit_version: "4.0.0"
+repos:
+  # --- the recommender (Python) ---
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: 38633d9dcfcefeec97cfd6ca7d3466f08dd696d4 # frozen: v0.17.7
+    hooks:
+      - id: ruff-check
+        files: ^recommender/
+      - id: ruff-format
+        files: ^recommender/
+        types_or: [python] # the hook also formats Markdown by default; keep the docs as written
+
+  # The unit tests need the recommender's dev dependencies: create recommender/.venv first
+  # (see CONTRIBUTING.md). They run on every commit that touches the recommender or its manifests.
+  - repo: local
+    hooks:
+      - id: pytest
+        name: pytest (recommender)
+        language: system
+        pass_filenames: false
+        files: ^(recommender|deploy/recommender)/
+        entry: >-
+          bash -c 'test -x recommender/.venv/bin/pytest ||
+          { echo "recommender/.venv is missing: see CONTRIBUTING.md"; exit 1; };
+          exec recommender/.venv/bin/pytest recommender/tests -q'
+
+  # --- the lab (shell) ---
+  - repo: https://github.com/shellcheck-py/shellcheck-py
+    rev: 745eface02aef23e168a8afb6b5737818efbea95 # frozen: v0.11.0.1
+    hooks:
+      - id: shellcheck
+        args: [-x]
+
+  # --- GitHub Actions ---
+  - repo: https://github.com/rhysd/actionlint
+    rev: 914e7df21a07ef503a81201c76d2b11c789d3fca # frozen: v1.7.12
+    hooks:
+      - id: actionlint
+
+  - repo: https://github.com/zizmorcore/zizmor-pre-commit
+    rev: c7d31dc612dffdd4d3b2f2b88b9660d3ab057ee8 # frozen: v1.33.1
+    hooks:
+      - id: zizmor
+        # Offline: no token needed. It also audits this file (unpinned revs, and so on).
+        args: [--no-progress, --pedantic, --offline]

@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """Prometheus HTTP API client (implements ``ports.MetricsSource``).
 
-The PromQL follows docs/CONTRACTS.md as amended by docs/EXPERIMENTS.md, which was
-verified against the real cluster (the experiments win where they differ).
+The PromQL was verified against a real cluster; the measurements behind it are in
+hacking/docs/EXPERIMENTS.md.
 Aggregation across pods is "worst pod" (``max``) for GC time, live set and heap
 max; CPU samples of all pods are pooled; OOMKill and OOME counts are summed.
 

@@ -12,14 +12,14 @@ recommender logs and metrics, Prometheus). They are plain bash plus a small Pyth
 ## How to run
 
 ```sh
-make lab-tune                      # lab-speed recommender config + VPA updater flags (once)
+make -C hacking lab-tune                      # lab-speed recommender config + VPA updater flags (once)
 hacking/e2e/preflight.sh           # read-only readiness checks
 hacking/e2e/run_all.sh             # preflight + S1 S2 S3 S5 S9 S4 S6 S7 S8 + final report
 hacking/e2e/run_all.sh S2 S3       # a subset (always executed in the safe order)
 hacking/e2e/s2_retain.sh           # one scenario on its own
 hacking/e2e/reset.sh               # back to the Deployment's own sizing (768Mi / 100m)
-make e2e ARGS="S1 S8"              # same as run_all.sh
-make lab-untune                    # restore the production config and the stock updater flags
+make -C hacking e2e ARGS="S1 S8"              # same as run_all.sh
+make -C hacking lab-untune                    # restore the production config and the stock updater flags
 ```
 
 Run `run_all.sh` only when nothing else is using the cluster: the scenarios generate load,
@@ -27,7 +27,7 @@ scale Prometheus to zero (S6) and kill containers (S4, S5, S9).
 
 Exit code: 0 only if every assertion of every selected scenario passed.
 
-### Lab profile (`make lab-tune`)
+### Lab profile (`make -C hacking lab-tune`)
 
 | Setting | Lab | Production default | Why |
 |---|---|---|---|
@@ -37,13 +37,13 @@ Exit code: 0 only if every assertion of every selected scenario passed.
 | `engine.scale_down_cooldown_seconds` | 300 | 3600 | |
 | `engine.warmup_seconds` | 90 | 300 | |
 | `prometheus.oom_lookback_seconds` | 300 | 900 | |
-| `prometheus.cpu_lookback_seconds` | 300 | 3600 | **deviation from the brief**: with 1 h of samples a few minutes of CPU burn never reaches the p90 (S7) |
+| `prometheus.cpu_lookback_seconds` | 300 | 3600 | with 1 h of samples a few minutes of CPU burn never reaches the p90 (S7) |
 | updater `--updater-interval` | 15s | 1m | faster eviction cycles |
 
 Files: `hacking/lab/recommender-config.lab.yaml` (ConfigMap with the same name/key as the
 production one, so it replaces it), `hacking/lab/updater-tune.sh` (`apply | restore | show`,
 appends/removes exactly the lab flag with a JSON patch and fails loudly, printing the pod
-logs, when the updater does not come back Ready). `make lab-untune` re-applies
+logs, when the updater does not come back Ready). `make -C hacking lab-untune` re-applies
 `deploy/recommender/configmap.yaml` and removes the flags.
 
 ## Scenarios
@@ -110,13 +110,13 @@ engine decided and why, then `events-vpa.txt` / `updater.log` if pods were not r
   turned tiny in-bounds CPU target jitter into 34 pod evictions in 20 minutes (S1 failure).
   `engine.cpu_change_threshold` (dead band, default 0.15) removes that jitter at the source.
 - **OOM lookback vs cooldown.** The lab uses `oom_lookback_seconds: 300` with
-  `cooldown_seconds: 120` (CONTRACTS.md recommends them equal). If the OOMKilled pod stays
+  `cooldown_seconds: 120` (keep them equal in production). If the OOMKilled pod stays
   around longer than the cooldown, a second 1.5x bump for the same kill is possible. S5 judges
   the first bump only (it polls every 5 s) and reports the rest.
 - **Prometheus history is lost on restart** (emptyDir), so after S6 the recommender sees no
   GC/live-set data for a few minutes (`no_data`, memory unchanged) and CPU starts from fresh
   samples. S7 waits for cAdvisor data first.
-- **Live-set source is the gated heap_min** (Amendment 4, `docs/EXPERIMENTS.md` A). The gauge is
+- **Live-set source is the gated heap_min** (see `hacking/docs/EXPERIMENTS.md`, experiment A). The gauge is
   0 or stale; ungated heap_min reads high on an idle pod. A window yields a sample only if a GC ran
   in it. Consequences for the scenarios: a pure retain produces no samples, so S2 (and S5/S9 for
   their heap fill) run a light churn; after a release (S3) heap_min only drops once G1 starts a
@@ -142,82 +142,18 @@ premise does not hold.
   OOMKill it. Precondition: `heap + 150MiB < limit`. Caveat: the heap dump (~460 MiB into `/dumps`)
   charges reclaimable page cache to the container.
 
-## Assumptions NOT verified without the cluster
+## Caveats
 
-These were written without running anything against the cluster. Check them on the first real run
-(a failure of the related assertion most likely points here, not at the recommender).
-
-1. VPA 1.8.1 updater accepts `--updater-interval` (name from `docs/INFRA-FINDINGS.md`, not from the binary), and the
-   Deployment is `kube-system/vpa-updater` with a container called `updater` (the script falls
-   back to container 0). A rejected flag makes `make lab-tune` fail with the pod logs.
-2. A forced-outside-bounds change (S3) is evicted by the stock updater within a few 15 s cycles.
-3. The recommender's log field names used by the scenarios: `container_decision` with `reasons`
-   (`{"memory": [...]}`), `live_set_bytes`, `heap_max_bytes`, `cpu_percentile_cores`,
-   `current_requests` (`{"memory": <bytes>}`), `level` WARNING for `capped_at_max`. Taken from
-   `loop.py`, not from a live log.
-4. `last_success_timestamp_seconds` is NOT updated on an iteration where Prometheus failed, and
-   a Prometheus outage is counted as `errors_total{type="prometheus"}` (from reading `loop.py` and
-   `classify_error`; not executed).
-5. S2 relies on the gated heap_min live-set windows: whether 20 MiB/s of churn gives a young GC in
-   EVERY 60 s window on an 85%-full heap, and whether the exact PromQL text in `live_set_of` matches
-   the recommender's (EXPERIMENTS.md gives the gate but not the final text), is unmeasured. When no GC has
-   happened, `jvm_gc_max_data_size_bytes` is absent; `heap_max_of` falls back to
-   `max(jvm_memory_max_bytes{area="heap"})` assuming the old-gen pool max equals the heap max.
-6. S5/S9: the non-heap footprint is ~150 MiB at 768Mi (measured at 512Mi in EXPERIMENTS.md; it may
-   differ with a bigger heap). S5 then needs ~160-226 MiB of direct memory to cross the limit; S9 stays
-   ~158 MiB under it. If S9 ends with `OOMKilled 137` the margin was lost (heap dump page cache, larger
-   non-heap); if S5 ends with `Error 3` the heap filled first. The demo manifest must really carry
-   `MaxRAMPercentage=60`, `MaxDirectMemorySize=256m`, 768Mi (applied by the integrator, not by these scripts).
-   Also unverified: that a retain call that triggers the OOME simply fails the HTTP request while the JVM exits.
-7. `container_cpu_cfs_throttled_periods_total` is exposed by this cAdvisor for containers without
-   a CPU limit (otherwise S7 records an INFO and skips). `kubectl --subresource=status` patches
-   (verified in INFRA-FINDINGS) are used for the forced recommendations in S8 and `reset_baseline`.
-8. `kubectl port-forward` exits when its pod goes away (the managed Prometheus/recommender
-   forwards are re-created by `pf_ensure` when the health check fails; a stale-but-alive forward is
-   also replaced). `svc/` forwards bind to one backing pod.
-9. Timings (detection takes at least 3 windows = 3 min after the load, plus the 15 s loop and the
-   15 s scrape, plus pod start of 30-60 s) are estimates; the timeouts in each script have a
-   2x-3x margin but were not measured. Every `wait_until` prints its elapsed time: use those to
-   tighten them.
-10. The memory limit after VPA admission is exactly the request in bytes (INFRA-FINDINGS saw
-    `300Mi` == `300Mi`; the recommender writes plain byte strings, normalised by `helpers.py`).
-11. The kind nodes have room for the larger pods (S4 goes up to 2Gi x 2 replicas); a pending
-    pod would show up as `pods_match_target` timing out.
-
-## Results (2026-12-14, kind lab, VPA 1.8.1, 6 CPU / 12 GiB Colima VM)
-
-All nine scenarios pass. They were run in several rounds because the first runs exposed real
-defects and test-harness bugs, all fixed (see `docs/CONTRACTS.md` amendments 5-7).
-
-The run directories named below are local evidence (git-ignored, not in the repository). Run the
-scenarios yourself to regenerate them; each writes one under `hacking/e2e/runs/`.
-
-| Scenario | Result | Run dir (hacking/e2e/runs/) |
-|---|---|---|
-| S1 idle | PASS 11/11 | 20261207-195108-s1_idle |
-| S2 retain | PASS 15/15 | 20261214-111351-s2_retain |
-| S3 release | PASS 8/8 | 20261214-114936-s3_release |
-| S4 leak | PASS 7/7 | 20261214-120700-s4_leak |
-| S5 oomkill | PASS 8/8 | 20261214-115610-s5_oomkill |
-| S6 prometheus down | PASS 12/12 | 20261214-130449-s6_prometheus_down |
-| S7 cpu | PASS 5/5 | 20261214-125914-s7_cpu |
-| S8 limits premise | PASS 11/11 | 20261214-123913-s8_limits_premise |
-| S9 oome | PASS 9/9 | 20261214-120202-s9_oome |
-
-Defects found by the lab and fixed in the recommender:
-
-1. **CPU target jitter** caused pod restarts: CPU now has a dead band (`cpu_change_threshold`), honours
-   warm-up and its own cooldown, and waits `warmup_seconds + cpu_settle_seconds` so the usage window
-   holds no start-up samples (amendment 5).
-2. **Stale pods never replaced** after a scale-down: bounds now keep every request different from the
-   target outside the range on every loop (`min_requests`, amendment 6).
-3. **Liveness restarted the pod during a Prometheus outage**: new `/livez`, separate from the
-   readiness `/healthz` (amendment 7).
-
-Harness fixes: lab updater no longer lowers the in-bounds eviction flags, demo CPU baseline is
-100m (= minAllowed), S6 forwards to the pod instead of the Service, S7 checks the decision that
-produced the change.
-
-Environment note: running two other kind clusters in the same Colima VM at 4 CPU / 8 GiB
-overloaded it (load > 160) and invalidated runs; 6 CPU / 12 GiB was enough for all three. The experiments of
-`docs/EXPERIMENTS.md` ran with vpa-lab alone on 4 CPU / 8 GiB (load average < 5).
+- **S5/S9 depend on the non-heap footprint** (about 150 MiB at the 768Mi lab sizing). S5 needs
+  roughly 160-226 MiB of direct memory to cross the limit; S9 stays about 158 MiB under it. If S9 ends
+  `OOMKilled 137` the margin was lost (heap-dump page cache, larger non-heap); if S5 ends `Error 3` the
+  heap filled first. The demo manifest must carry `MaxRAMPercentage=60`, `MaxDirectMemorySize=256m` and 768Mi.
+- **S7 skips the CFS-throttling check** when cAdvisor does not expose
+  `container_cpu_cfs_throttled_periods_total` for a container without a CPU limit (it records an INFO).
+- **Timeouts** carry a 2x-3x margin over the usual timings (detection needs three 60 s windows, plus the
+  15 s loop and scrape, plus 30-60 s of pod start). Every `wait_until` prints its elapsed time.
+- **Port-forwards** die with their pod. The managed Prometheus and recommender forwards are re-created
+  by `pf_ensure` when the health check fails; `svc/` forwards bind to one backing pod.
+- **Resources**: the lab (2 nodes, Prometheus, the VPA, two demo pods) wants about 4 CPUs and 8 GiB in
+  the Docker VM. When other clusters share it the scenarios become unreliable: probes time out and
+  assertions fail for reasons that have nothing to do with the recommender.

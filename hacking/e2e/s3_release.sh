@@ -85,11 +85,11 @@ fi
 snapshot target-lowered
 
 # Pods must be replaced with the smaller request. A 10% step stays INSIDE the published
-# [lower, upper] bounds, so this relies on the lab updater flags (see docs/E2E.md).
+# [lower, upper] bounds, so this relies on the lab updater flags (see hacking/e2e/README.md).
 if wait_until "pods recreated with request == limit == VPA target" 900 pods_match_target; then
   pass "all pods run with the smaller memory request == limit" "$(pods_memory_report | tr '\n' ';')"
 else
-  fail "all pods run with the smaller memory request == limit" "$(pods_memory_report | tr '\n' ';') -- if the pods were never evicted, the updater lab flags are missing (make lab-tune) or ignored: see docs/E2E.md 'scale-down eviction'"
+  fail "all pods run with the smaller memory request == limit" "$(pods_memory_report | tr '\n' ';') -- if the pods were never evicted, the updater lab flags are missing (make -C hacking lab-tune) or ignored: see hacking/e2e/README.md 'scale-down eviction'"
 fi
 WAIT_HOOK=""
 replaced=0

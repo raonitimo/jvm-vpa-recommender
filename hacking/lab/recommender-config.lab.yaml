@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Lab-speed recommender configuration. Replaces the ConfigMap of
 # deploy/recommender/configmap.yaml (same name, namespace and key) so the end-to-end
-# scenarios finish in minutes instead of hours. Applied only by `make lab-tune`,
-# reverted by `make lab-untune`. NEVER use these values in production.
+# scenarios finish in minutes instead of hours. Applied only by `make -C hacking lab-tune`,
+# reverted by `make -C hacking lab-untune`. NEVER use these values in production.
 apiVersion: v1
 kind: ConfigMap
 metadata:

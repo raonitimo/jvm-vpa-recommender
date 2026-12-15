@@ -3,6 +3,7 @@
 # Everything is pinned by SHA / digest, so it only moves when Dependabot proposes it. It keeps the
 # tag in the trailing comment (actions) or in front of the digest (images) up to date as well.
 # Not covered (bump by hand): the BUILDKIT_IMAGE / BINFMT_IMAGE pins in workflows/build-image.yml.
+# The hook repositories of .pre-commit-config.yaml are covered by the pre-commit ecosystem.
 version: 2
 updates:
   - package-ecosystem: github-actions
@@ -21,6 +22,11 @@ updates:
       interval: weekly
     cooldown:
       default-days: 7 # do not adopt a release younger than a week (supply-chain hygiene)
+    # Stay on the Python / Java line the project is built and tested on (the app is compiled with
+    # --release 21): take digest and patch updates only. Moving to a new line is a deliberate change.
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
 
   - package-ecosystem: docker
     directory: /hacking/app
@@ -28,9 +34,28 @@ updates:
       interval: weekly
     cooldown:
       default-days: 7 # do not adopt a release younger than a week (supply-chain hygiene)
+    # Stay on the Python / Java line the project is built and tested on (the app is compiled with
+    # --release 21): take digest and patch updates only. Moving to a new line is a deliberate change.
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
 
   - package-ecosystem: pip
     directory: /recommender
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7 # do not adopt a release younger than a week (supply-chain hygiene)
+
+  - package-ecosystem: pip
+    directory: /.github/ci
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7 # do not adopt a release younger than a week (supply-chain hygiene)
+
+  - package-ecosystem: pre-commit
+    directory: /
     schedule:
       interval: weekly
     cooldown:

@@ -10,7 +10,7 @@
 | Prometheus | v3.16.0, 15s scrape, 6h retention, emptyDir | `monitoring`, Service `prometheus:9090` |
 | VPA (recommender, updater, admission-controller) | **1.8.1** (tag `vertical-pod-autoscaler-1.8.1`) | `kube-system` |
 
-Bring-up from scratch: `make cluster-up infra-up` (needs internet; `openssl` for the VPA admission cert).
+Bring-up from scratch: `make -C hacking cluster-up infra-up` (needs internet; `openssl` for the VPA admission cert).
 `up.sh` takes `HOST_PORT` (default 18080) for the NodePort host mapping. 18080 rather than 8080 because 8080 is
 the most likely port to be taken by another local service or kind cluster.
 

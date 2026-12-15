@@ -50,7 +50,7 @@ cfg="$(kg -n "$REC_NS" get cm "$REC_DEPLOY" -o jsonpath='{.data.config\.yaml}' 2
 if printf '%s' "$cfg" | grep -q '^interval_seconds: 15$' || printf '%s' "$cfg" | grep -q '^ *interval_seconds: 15$'; then
   pass "recommender ConfigMap is the lab profile" "interval_seconds: 15"
 else
-  fail "recommender ConfigMap is the lab profile" "interval_seconds: 15 not found: run 'make lab-tune'"
+  fail "recommender ConfigMap is the lab profile" "interval_seconds: 15 not found: run 'make -C hacking lab-tune'"
 fi
 interval="$(rec_logs 600 | helper loop-interval 2>/dev/null || true)"
 if is_num "$interval"; then
@@ -71,7 +71,7 @@ assert_eq "vpa-updater Ready replicas" "1" "$(kg -n kube-system get deploy vpa-u
 assert_eq "vpa-admission-controller Ready replicas" "1" "$(kg -n kube-system get deploy vpa-admission-controller -o jsonpath='{.status.readyReplicas}' 2>/dev/null || true)"
 args="$(kg -n kube-system get deploy vpa-updater -o jsonpath='{.spec.template.spec.containers[*].args}' 2>/dev/null || true)"
 flag="--updater-interval=15s"
-if printf '%s' "$args" | grep -q -- "$flag"; then pass "updater flag ${flag}" "present"; else fail "updater flag ${flag}" "missing: run 'make lab-tune' (args: ${args})"; fi
+if printf '%s' "$args" | grep -q -- "$flag"; then pass "updater flag ${flag}" "present"; else fail "updater flag ${flag}" "missing: run 'make -C hacking lab-tune' (args: ${args})"; fi
 
 # 6. load access
 for f in baseline ramp-retain churn release leak native-oom cpu-burn; do

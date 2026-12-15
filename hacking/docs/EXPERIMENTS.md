@@ -1,7 +1,7 @@
 # Real-cluster experiments (kind `vpa-lab`, 2026-12-07)
 
 Three experiments on the live lab to settle (A) which live-set source the recommender should
-use, (B) whether the OOMKill PromQL of `docs/CONTRACTS.md` is correct, and (C) how to count
+use, (B) whether the original OOMKill PromQL is correct, and (C) how to count
 heap `OutOfMemoryError` events. All times are UTC. Raw samples were kept outside the repo
 (scratch CSV/log files); the numbers below are copied from them.
 
@@ -14,7 +14,7 @@ heap `OutOfMemoryError` events. All times are UTC. Raw samples were kept outside
   to the `/load/*` endpoints (a NodePort request would hit a random replica).
 - Experiment A sampled every 15 s: three instant queries (exact text below) plus `/load/status`
   (`retainedBytes`, `heapUsedBytes`) and, in a second loop, the app's own `/actuator/prometheus`. The three
-  queries are the ones of the contract (Amendment 1):
+  queries are the ones the recommender first used:
   - gauge: `max(jvm_gc_live_data_size_bytes{namespace="demo",pod="P",container="app"})`
   - heap_min: `max(min_over_time(sum by (pod)(jvm_memory_used_bytes{area="heap",namespace="demo",pod="P",container="app"})[60s:15s]))`
   - gc%: `100*max(sum by (pod)(rate(jvm_gc_pause_seconds_sum{namespace="demo",pod="P",container="app"}[60s])))`
@@ -94,7 +94,7 @@ as in the loop):
 | release | 320, 321, 321, 321, 321 | 321, 323, 331, 335, 321 | 1.4, 1.4, 0.0, 0.0, 0.0 |
 | idle again | 321 x5 | 334, 321, 323, 328, 332 | 0 x5 |
 
-What the engine would see: with `gauge` the windows are 0 (dropped by Amendment 2) for the whole retain ramp, i.e.
+What the engine would see: with `gauge` the windows are 0 (dropped as no data) for the whole retain ramp, i.e.
 no `live_set_bytes_windows` at all, hence no early warning; the 83 % live set is only visible after something
 forces a GC. With `heap_min` the newest three windows already read 340-349 MiB (94-97 % of 360) at the end of
 the retain 300 phase, i.e. the early warning fires about 2 minutes after the data was retained, although GC
@@ -261,13 +261,10 @@ VM.
 3. **C.** Heap OOME gives `reason=Error`, `exitcode=3`; count it with the same subquery and `and on(...) (exitcode == 3)`;
    never multiply by the comparison.
 
-Suggested contract changes (not applied, this file is the only one written): replace the OOMKill query of
-`docs/CONTRACTS.md` with the subquery form; add the `oome_events` query; set the `live_set_source` default to
-`heap_min`; document that `restarts_total` can lag the reason by up to 5 min.
+## Outcome
 
-## Cleanup performed
-
-Throwaway pods `restart-lab` and `gc-lab` deleted; `/load/release` sent to the demo pod; `demo-app` scaled back to 2,
-`vpa-updater` and `jvm-vpa-recommender` back to 1 replica each (all verified Running); port-forwards killed.
-Because of the instability the demo pod `demo-app-6d5c9cf6fc-frzsm` shows 6 restarts (probe timeouts and
-the OOMKills above); the other replica is new.
+All of this was applied to the recommender: the OOMKill count uses the subquery form, the
+`oome_events` query exists, `prometheus.live_set_source` defaults to `heap_min` (gated on a GC having
+run in the window), and the engine uses the live-set ratio as an early-warning trigger next to GC time.
+One caveat stays: `kube_pod_container_status_restarts_total` can lag the termination reason by up to
+5 minutes, so counts are delayed by that much.
